@@ -2,27 +2,27 @@ name: CI
 on: [push, pull_request]
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       RAILS_ENV: test
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v3
+        uses: actions/checkout@v7
 
       - name: Setup Ruby
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: 3.0.2
+          # Reads the version from .ruby-version
           bundler-cache: true
           cache-version: 1
 
       - name: Install Node
-        uses: actions/setup-node@v2
+        uses: actions/setup-node@v7
         with:
           node-version: '20.3.0'
 
       - name: Restore cached ./node_modules
-        uses: actions/cache@v2
+        uses: actions/cache@v6
         with:
           path: ./node_modules
           key: ${{ runner.os }}-yarn-lock-${{ hashFiles('./yarn.lock') }}
@@ -33,7 +33,7 @@ jobs:
         run: yarn install
   test:
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgres
@@ -49,18 +49,18 @@ jobs:
         # needed because the postgres container does not provide a healthcheck
         options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
     steps:
-      - uses: actions/checkout@v1
+      - uses: actions/checkout@v7
       - name: Setup Ruby
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: 3.0.2
+          # Reads the version from .ruby-version
           bundler-cache: true
       - name: Install Node
-        uses: actions/setup-node@v2
+        uses: actions/setup-node@v7
         with:
           node-version: '20.3.0'
       - name: Restore cached ./node_modules
-        uses: actions/cache@v2
+        uses: actions/cache@v6
         with:
           path: ./node_modules
           key: ${{ runner.os }}-yarn-lock-${{ hashFiles('./yarn.lock') }}
@@ -80,5 +80,5 @@ jobs:
           RAILS_ENV: test
           RAILS_MASTER_KEY: ${{ secrets.RAILS_MASTER_KEY }}
         run: bundle exec rspec
-      - name: Run Fontend Tests
-        run: npm run test
+      - name: Run Frontend Tests
+        run: npm run coverage

@@ -41,18 +41,16 @@
       layout="prev, pager, next"/>
     </div>
   </template>
-  <!-- <div>{{ this.counter }}</div> -->
 </template>
 
 <script>
 // import { ElTable, ElInput, ElPagination } from 'element-plus'
-import { mapState } from 'pinia';
-import { useStore } from '../../store/main';
 
 export default {
   // components: {
   //   ElTable, ElInput, ElPagination
   // },
+  emits: ['zoom-to-location', 'search-change'],
   props: {
     location: {
       type: Array,
@@ -77,8 +75,6 @@ export default {
     }
   },
   computed: {
-    // 可透過 this.counter 取得狀態
-    ...mapState(useStore, ['counter']),
     filteredList() {
       const q = this.searchQuery.trim().toLowerCase();
       if (!q) return this.list;

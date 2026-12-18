@@ -11,7 +11,14 @@ export default defineConfig({
     globals: true,
     environment: 'happy-dom',
     coverage: {
-      provider: 'istanbul'
+      provider: 'istanbul',
+      // Entrypoints only mount Vue; there is no logic in them to test.
+      exclude: ['entrypoints/**', '**/spec/**'],
+      // Raise these as coverage improves; `yarn coverage` fails below them.
+      thresholds: {
+        lines: 95,
+        branches: 95,
+      },
     },
   }
 })

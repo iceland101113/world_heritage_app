@@ -1,60 +1,57 @@
 import { mount } from "@vue/test-utils";
-import ApiDocs from '../ApiDocs.vue';
+import { describe, expect, it } from "vitest";
 import { createI18n } from "vue-i18n";
-// import { expect, test } from "vitest";
+import ApiDocs from '../ApiDocs.vue';
+import Heritages from '../api_documents/Heritages.vue';
+import Introduction from '../api_documents/Introduction.vue';
 
-it("testing ApiDocs component render Introduction component", async () => {
+const mountApiDocs = (locale = 'en') => {
   const i18n = createI18n({
     legacy: false,
     locale: "en",
     fallbackLocale: "en",
-    messages: {
-      // "zh-TW": zh,
-      // "en": en,
-      // "fr": fr
-    },
+    missingWarn: false,
+    fallbackWarn: false,
+    messages: { en: {}, fr: {}, "zh-TW": {} },
   });
 
-  const wrapper = mount(ApiDocs, {
-    global: {
-      plugins: [i18n]
-    },
-    propsData: {
-      locale_params: 'en',
-    },
-    data() {
-      return {
-        contentType: 'introduction',
-      }
-    }
+  return mount(ApiDocs, {
+    global: { plugins: [i18n] },
+    props: { locale_params: locale },
   });
-  expect(wrapper.findComponent({ name: 'Introduction' })).toBeTruthy()
-});
+};
 
-it("testing ApiDocs component render Heritages component", async () => {
-  const i18n = createI18n({
-    legacy: false,
-    locale: "en",
-    fallbackLocale: "en",
-    messages: {
-      // "zh-TW": zh,
-      // "en": en,
-      // "fr": fr
-    },
+describe("ApiDocs", () => {
+  it("shows the Introduction by default", () => {
+    const wrapper = mountApiDocs();
+
+    expect(wrapper.findComponent(Introduction).exists()).toBe(true);
+    expect(wrapper.findComponent(Heritages).exists()).toBe(false);
   });
 
-  const wrapper = mount(ApiDocs, {
-    global: {
-      plugins: [i18n]
-    },
-    propsData: {
-      locale_params: 'en',
-    },
-    data() {
-      return {
-        contentType: 'heritages',
-      }
-    }
+  it("switches to Heritages when the side bar link is clicked", async () => {
+    const wrapper = mountApiDocs();
+
+    await wrapper.findAll('.side-bar .nav-item')[1].trigger('click');
+
+    expect(wrapper.findComponent(Heritages).exists()).toBe(true);
+    expect(wrapper.findComponent(Introduction).exists()).toBe(false);
   });
-  expect(wrapper.findComponent({ name: 'Heritages' })).toBeTruthy()
+
+  it("switches back to the Introduction", async () => {
+    const wrapper = mountApiDocs();
+
+    const [introductionLink, heritagesLink] = wrapper.findAll('.side-bar .nav-item');
+    await heritagesLink.trigger('click');
+    await introductionLink.trigger('click');
+
+    expect(wrapper.findComponent(Introduction).exists()).toBe(true);
+    expect(wrapper.findComponent(Heritages).exists()).toBe(false);
+  });
+
+  it("sets the i18n locale from the locale_params prop", () => {
+    const wrapper = mountApiDocs('fr');
+
+    expect(wrapper.vm.$i18n.locale).toBe('fr');
+  });
 });

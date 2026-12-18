@@ -1,7 +1,7 @@
 source "https://rubygems.org"
 git_source(:github) { |repo| "https://github.com/#{repo}.git" }
 
-ruby "3.2.8"
+ruby "3.2.11"
 
 # Bundle edge Rails instead: gem "rails", github: "rails/rails", branch: "main"
 gem "rails", "~> 7.1.3"
@@ -51,6 +51,10 @@ group :development, :test do
   gem "pry"
   gem 'factory_bot_rails'
   gem 'dotenv'
+end
+
+group :test do
+  gem 'simplecov', require: false
 end
 
 group :development do
