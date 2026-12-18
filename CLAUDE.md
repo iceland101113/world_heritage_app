@@ -12,7 +12,7 @@ World Heritage information sharing website built with Rails 7.1.3 backend + Vue 
 
 ## Tech Stack
 
-- **Ruby**: 3.2.8, **Rails**: 7.1.3
+- **Ruby**: 3.2.11, **Rails**: 7.1.3
 - **Frontend**: Vue 3.3.4, Vite 5, Pinia, Element Plus, Leaflet maps
 - **Database**: PostgreSQL
 - **Package manager**: Yarn (frontend), Bundler (backend)
