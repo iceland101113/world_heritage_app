@@ -7,7 +7,7 @@ jobs:
       RAILS_ENV: test
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v3
+        uses: actions/checkout@v7
 
       - name: Setup Ruby
         uses: ruby/setup-ruby@v1
@@ -17,12 +17,12 @@ jobs:
           cache-version: 1
 
       - name: Install Node
-        uses: actions/setup-node@v2
+        uses: actions/setup-node@v7
         with:
           node-version: '20.3.0'
 
       - name: Restore cached ./node_modules
-        uses: actions/cache@v2
+        uses: actions/cache@v6
         with:
           path: ./node_modules
           key: ${{ runner.os }}-yarn-lock-${{ hashFiles('./yarn.lock') }}
@@ -49,18 +49,18 @@ jobs:
         # needed because the postgres container does not provide a healthcheck
         options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
     steps:
-      - uses: actions/checkout@v1
+      - uses: actions/checkout@v7
       - name: Setup Ruby
         uses: ruby/setup-ruby@v1
         with:
           # Reads the version from .ruby-version
           bundler-cache: true
       - name: Install Node
-        uses: actions/setup-node@v2
+        uses: actions/setup-node@v7
         with:
           node-version: '20.3.0'
       - name: Restore cached ./node_modules
-        uses: actions/cache@v2
+        uses: actions/cache@v6
         with:
           path: ./node_modules
           key: ${{ runner.os }}-yarn-lock-${{ hashFiles('./yarn.lock') }}
