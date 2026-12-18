@@ -12,7 +12,7 @@ jobs:
       - name: Setup Ruby
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: 3.0.2
+          # Reads the version from .ruby-version
           bundler-cache: true
           cache-version: 1
 
@@ -53,7 +53,7 @@ jobs:
       - name: Setup Ruby
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: 3.0.2
+          # Reads the version from .ruby-version
           bundler-cache: true
       - name: Install Node
         uses: actions/setup-node@v2
@@ -80,5 +80,5 @@ jobs:
           RAILS_ENV: test
           RAILS_MASTER_KEY: ${{ secrets.RAILS_MASTER_KEY }}
         run: bundle exec rspec
-      - name: Run Fontend Tests
-        run: npm run test
+      - name: Run Frontend Tests
+        run: npm run coverage

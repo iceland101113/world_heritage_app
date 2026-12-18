@@ -1,6 +1,10 @@
 module Api
   module V1
     class WorldHeritagesController < ApplicationController
+      rescue_from ActiveRecord::RecordNotFound do
+        render json: { error: 'Not Found' }, status: :not_found
+      end
+
       def index
         i18n_locale = I18n.locale == :'zh-TW' ? 'zh' : I18n.locale.to_s
         world_heritages = WorldHeritage.all.map do |world_heritage|

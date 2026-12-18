@@ -1,6 +1,5 @@
 <template>
   <!-- <div class="page"> -->
-    <!-- <div>{{ this.counter }}</div><button @click="increment">+</button> -->
 
   <!-- <div>
     <h1>{{ $t("greeting") }}</h1>
@@ -53,6 +52,7 @@ import VueMultiselect from 'vue-multiselect'
 import LocationTable from './home/LocationTable.vue';
 import { mapState, mapActions } from 'pinia';
 import { useStore } from '../store/main';
+import { filterByLocation, countriesInRegion, heritagesAt, categoryCounts, mapCenter } from '../utils/heritageFilters';
 
 let openStreetMap = {};
 
@@ -78,48 +78,38 @@ export default {
   },
   // ...
   computed: {
-    // 可透過 this.counter 取得狀態
-    ...mapState(useStore, ['counter', 'heritages', 'countries', 'regions']),
-    // 與上方相同，但註冊為 this.storeCounter
-    ...mapState(useStore, {
-      storeCounter: 'counter',
-      // 也可以 function 直接取得 store 進行複雜處理
-      double: store => store.counter * 2,
-      // 一樣可正確註冊，但 typescript 會無法正確自動推斷類型
-      magicValue(store) {
-        return store.someGetter + this.counter + this.double;
-      },
-    }),
+    ...mapState(useStore, ['heritages', 'countries', 'regions']),
+    summaryCounts() {
+      return categoryCounts(this.summaryHeritages.length ? this.summaryHeritages : this.heritages);
+    },
     total_count() {
-      return this.summaryHeritages.length || this.heritages.length;
+      return this.summaryCounts.total;
     },
     natural_heritage_count() {
-      const list = this.summaryHeritages.length ? this.summaryHeritages : this.heritages;
-      return list.filter(h => h.category == 'Natural').length;
+      return this.summaryCounts.natural;
     },
     cultural_heritage_count() {
-      const list = this.summaryHeritages.length ? this.summaryHeritages : this.heritages;
-      return list.filter(h => h.category == 'Cultural').length;
+      return this.summaryCounts.cultural;
     },
     mixed_heritage_count() {
-      const list = this.summaryHeritages.length ? this.summaryHeritages : this.heritages;
-      return list.filter(h => h.category == 'Mixed').length;
+      return this.summaryCounts.mixed;
     },
   },
   methods: {
-    ...mapActions(useStore, ['increment', 'fetchData']),
+    ...mapActions(useStore, ['fetchData']),
     onSearchChange(list) {
       this.summaryHeritages = list;
     },
-    updateMap(openStreetMap) {
-      openStreetMap.eachLayer((layer) => {
-        if (layer instanceof L.MarkerClusterGroup) {
-          openStreetMap.removeLayer(layer);
-        }
-        if (layer instanceof L.Marker) {
-          openStreetMap.removeLayer(layer);
+    // Removes every marker and marker cluster, leaving the tile layer.
+    clearMarkers(map) {
+      map.eachLayer((layer) => {
+        if (layer instanceof L.MarkerClusterGroup || layer instanceof L.Marker) {
+          map.removeLayer(layer);
         }
       });
+    },
+    updateMap(openStreetMap) {
+      this.clearMarkers(openStreetMap);
 
       let markers = L.markerClusterGroup();
       this.filterHeritages.map((heritage) => {
@@ -146,22 +136,12 @@ export default {
     // }
     zoomToLocation(item) {
       if (item == null) {
-        if (this.filterHeritages.length > 0) {
-          openStreetMap.setView(new L.LatLng(this.filterHeritages[0].latitude, this.filterHeritages[0].longitude), 2);
-        } else {
-          openStreetMap.setView(new L.LatLng(0, 0), 2);
-        }
+        openStreetMap.setView(new L.LatLng(...mapCenter(this.filterHeritages)), 2);
         this.updateMap(openStreetMap);
       } else {
+        // Removing the open marker fires popupclose; don't let that reset the filter.
         this._transitioning = true;
-        openStreetMap.eachLayer((layer) => {
-          if (layer instanceof L.MarkerClusterGroup) {
-            openStreetMap.removeLayer(layer);
-          }
-          if (layer instanceof L.Marker) {
-            openStreetMap.removeLayer(layer);
-          }
-        });
+        this.clearMarkers(openStreetMap);
         this._transitioning = false;
         let marker = L.marker([
             item.latitude,
@@ -206,24 +186,15 @@ export default {
       marker.bindPopup(popupContent, { maxWidth: "auto" }).openPopup();
     },
     heritageDataFilter(item) {
-      this.filterHeritages = this.heritages.filter((heritage) => {
-        return heritage.latitude == item.latitude && heritage.longitude == item.longitude
-      })
+      this.filterHeritages = heritagesAt(this.heritages, item);
       this.openRow = true;
     },
     clearHeritageDataFilter() {
       if (this._transitioning) return;
-      if (this.region) {
-        this.filterHeritages = this.heritages.filter((heritage) => {
-          return heritage.region == this.region.name
-        })
-      } else if (this.country) {
-        this.filterHeritages = this.heritages.filter((heritage) => {
-          return heritage.country == this.country.name
-        })
-      } else {
-        this.filterHeritages = this.heritages
-      }
+      // Region wins over country here, matching the original behaviour.
+      this.filterHeritages = this.region
+        ? filterByLocation(this.heritages, { region: this.region })
+        : filterByLocation(this.heritages, { country: this.country });
       this.openRow = false;
     },
     // changeLanguage(newLocale) {
@@ -232,47 +203,16 @@ export default {
   },
   watch: {
     country(value) {
-      if (!value && !this.region) {
-        this.filterHeritages = this.heritages;
-        openStreetMap.setView(new L.LatLng(0, 0), 2);
-      } else {
-        if (!value) {
-          this.filterHeritages = this.heritages.filter((heritage) => {
-            return heritage.region == this.region.name
-          })
-        } else if (!this.region) {
-          this.filterHeritages = this.heritages.filter((heritage) => {
-            return heritage.country == value.name
-          })
-        } else {
-          this.filterHeritages = this.heritages.filter((heritage) => {
-            return heritage.country == value.name && heritage.region == this.region.name
-          })
-        }
-        if (this.filterHeritages.length > 0) {
-          openStreetMap.setView(new L.LatLng(this.filterHeritages[0].latitude, this.filterHeritages[0].longitude), 2);
-        } else {
-          openStreetMap.setView(new L.LatLng(0, 0), 2);
-        }
-      }
+      this.filterHeritages = filterByLocation(this.heritages, { country: value, region: this.region });
+      const center = value || this.region ? mapCenter(this.filterHeritages) : [0, 0];
+      openStreetMap.setView(new L.LatLng(...center), 2);
       this.updateMap(openStreetMap);
     },
     region(value) {
-      if (!value) {
-        this.filterHeritages = this.heritages;
-        this.filterCountries = this.countries;
-        this.country = null;
-        openStreetMap.setView(new L.LatLng(0, 0), 2);
-      } else {
-        this.filterHeritages = this.heritages.filter((heritage) => {
-          return heritage.region == value.name
-        })
-        this.filterCountries = this.countries.filter((country) => {
-          return country.region == value.name
-        })
-        this.country = null;
-        openStreetMap.setView(new L.LatLng(this.filterHeritages[0].latitude, this.filterHeritages[0].longitude), 2);
-      }
+      this.filterHeritages = filterByLocation(this.heritages, { region: value });
+      this.filterCountries = countriesInRegion(this.countries, value);
+      this.country = null;
+      openStreetMap.setView(new L.LatLng(...(value ? mapCenter(this.filterHeritages) : [0, 0])), 2);
       this.updateMap(openStreetMap);
     },
   },
