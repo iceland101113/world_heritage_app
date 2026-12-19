@@ -114,4 +114,116 @@ RSpec.describe 'api/v1/world_heritages', type: :request do
       expect(json).to eq('data' => [], 'countries' => [], 'regions' => [])
     end
   end
+
+  describe 'GET /api/v1/world_heritages caching' do
+    let(:memory_store) { ActiveSupport::Cache::MemoryStore.new }
+    let(:json) { JSON.parse(response.body) }
+    let!(:heritage) { create(:world_heritage, unique_number: 10) }
+
+    before { allow(Rails).to receive(:cache).and_return(memory_store) }
+
+    def heritage_queries
+      queries = []
+      callback = lambda do |*, payload|
+        queries << payload[:sql] if payload[:sql].include?('world_heritages') && payload[:name] != 'SCHEMA'
+      end
+      ActiveSupport::Notifications.subscribed(callback, 'sql.active_record') { yield }
+      queries
+    end
+
+    it 'returns the same body for every locale as the uncached response' do
+      %w[en fr zh-TW].each do |locale|
+        uncached = with_null_cache { get('/api/v1/world_heritages', params: { locale: locale }) && response.body }
+        get '/api/v1/world_heritages', params: { locale: locale }
+        first_cached = response.body
+        get '/api/v1/world_heritages', params: { locale: locale }
+
+        expect(JSON.parse(first_cached)).to eq(JSON.parse(uncached))
+        expect(JSON.parse(response.body)).to eq(JSON.parse(uncached))
+      end
+    end
+
+    it 'only runs the version query once the response is cached' do
+      first = heritage_queries { get '/api/v1/world_heritages' }
+      second = heritage_queries { get '/api/v1/world_heritages' }
+
+      expect(first.size).to eq(2)
+      expect(second.size).to eq(1)
+      expect(second.first).to match(/count\(\*\).*max\(updated_at\)/i)
+    end
+
+    it 'rebuilds the cached response when the data changes' do
+      get '/api/v1/world_heritages'
+      heritage.update!(name_en: 'renamed heritage')
+      get '/api/v1/world_heritages'
+
+      expect(json['data'].first['name']).to eq('renamed heritage')
+    end
+
+    it 'sends a private, revalidated ETag' do
+      get '/api/v1/world_heritages'
+
+      expect(response).to have_http_status(:ok)
+      expect(response.headers['ETag']).to be_present
+      expect(response.headers['Cache-Control']).to include('private', 'no-cache')
+      expect(response.headers['Cache-Control']).not_to include('public')
+    end
+
+    it 'returns 304 without a body when the ETag still matches' do
+      get '/api/v1/world_heritages'
+      etag = response.headers['ETag']
+
+      queries = heritage_queries { get '/api/v1/world_heritages', headers: { 'If-None-Match' => etag } }
+
+      expect(response).to have_http_status(:not_modified)
+      expect(response.body).to be_empty
+      expect(queries.size).to eq(1)
+    end
+
+    it 'returns 200 with a new ETag after updated_at changes' do
+      get '/api/v1/world_heritages'
+      etag = response.headers['ETag']
+
+      heritage.touch
+      get '/api/v1/world_heritages', headers: { 'If-None-Match' => etag }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.headers['ETag']).not_to eq(etag)
+      expect(json['data'].size).to eq(1)
+    end
+
+    it 'returns 200 with a new ETag after a heritage is deleted' do
+      create(:world_heritage)
+      get '/api/v1/world_heritages'
+      etag = response.headers['ETag']
+
+      heritage.destroy!
+      get '/api/v1/world_heritages', headers: { 'If-None-Match' => etag }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.headers['ETag']).not_to eq(etag)
+      expect(json['data'].size).to eq(1)
+    end
+
+    it 'uses a different response and ETag per locale' do
+      get '/api/v1/world_heritages', params: { locale: 'en' }
+      en_etag = response.headers['ETag']
+
+      get '/api/v1/world_heritages', params: { locale: 'zh-TW' }, headers: { 'If-None-Match' => en_etag }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.headers['ETag']).not_to eq(en_etag)
+      expect(json['data'].first['name']).to eq('測試遺產')
+
+      get '/api/v1/world_heritages', params: { locale: 'fr' }
+      expect(JSON.parse(response.body)['data'].first['name']).to eq('patrimoine test')
+    end
+
+    def with_null_cache
+      allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::NullStore.new)
+      yield
+    ensure
+      allow(Rails).to receive(:cache).and_return(memory_store)
+    end
+  end
 end
